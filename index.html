@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人才九宫格盘点模版</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f0f2f5;
+    --surface: #ffffff;
+    --surface-2: #f8f9fb;
+    --surface-3: #eef0f4;
+    --border: #dde0e7;
+    --text: #1a1d26;
+    --text-muted: #5e6378;
+    --text-dim: #9297ab;
+    --accent: #4361ee;
+    --accent-light: rgba(67,97,238,.08);
+    --accent2: #06d6a0;
+    --red: #ef476f;
+    --orange: #ffd166;
+    --blue: #118ab2;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 8px rgba(0,0,0,.04);
+  }
+
+  body {
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 28px 40px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+  .header-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-left .logo {
+    width: 40px; height: 40px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .header-left h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -.3px;
+  }
+  .header-left h1 small {
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-left: 10px;
+    letter-spacing: .5px;
+  }
+  .header-total {
+    font-size: 14px;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    padding: 6px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+  .header-total strong { color: var(--text); font-weight: 600; }
+
+  /* ── Container ── */
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px 40px 60px; }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+    background: #fff;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .upload-area { position: relative; }
+  .upload-area input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; z-index: 2;
+  }
+  .upload-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 18px;
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity .2s;
+    font-family: inherit;
+  }
+  .upload-btn:hover { opacity: .85; }
+
+  .search-box {
+    flex: 1; min-width: 180px; max-width: 320px; position: relative;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 8px 12px 8px 36px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border .2s;
+  }
+  .search-box input:focus { border-color: var(--accent); }
+  .search-box input::placeholder { color: var(--text-dim); }
+  .search-box .ico {
+    position: absolute; left: 11px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .toolbar-actions { display: flex; gap: 8px; }
+  .tb-btn {
+    padding: 8px 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .2s;
+    font-family: inherit;
+  }
+  .tb-btn:hover { background: var(--surface-3); color: var(--text); }
+
+  /* ── Matrix ── */
+  .matrix-wrapper {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .matrix-header-row {
+    display: grid;
+    grid-template-columns: 100px 1fr 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+  }
+  .matrix-header-row > div {
+    padding: 14px 12px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: .8px;
+  }
+  .matrix-header-row > div:first-child {
+    text-align: center;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .matrix-header-row > div:not(:first-child) { background: var(--surface-2); }
+
+  .matrix-body { display: flex; flex-direction: column; }
+
+  .matrix-row {
+    display: grid;
+    grid-template-columns: 100px 1fr 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+  }
+  .matrix-row:last-child { border-bottom: none; }
+
+  .matrix-label {
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px; font-size: 13px; font-weight: 500;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    border-right: 1px solid var(--border);
+  }
+
+  .matrix-cell {
+    position: relative;
+    min-height: 140px;
+    padding: 18px 12px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 2px;
+    border-right: 1px solid var(--border);
+    transition: background .25s;
+  }
+  .matrix-cell:last-child { border-right: none; }
+
+  .matrix-cell .box-tag {
+    position: absolute; top: 8px; right: 10px;
+    font-size: 10px; font-weight: 600;
+    color: var(--text-dim); opacity: .45;
+    letter-spacing: .5px;
+  }
+
+  .matrix-cell .count-link {
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -1px;
+    cursor: pointer;
+    text-decoration: none;
+    border-bottom: 2px dotted transparent;
+    transition: all .2s;
+  }
+  .matrix-cell .count-link:hover {
+    border-bottom-color: currentColor;
+    transform: scale(1.05);
+  }
+  .matrix-cell .pct {
+    font-size: 13px;
+    font-weight: 500;
+    opacity: .75;
+  }
+  .matrix-cell .pct-link {
+    cursor: pointer;
+    text-decoration: none;
+    border-bottom: 1px dotted transparent;
+    transition: all .2s;
+    font-size: 13px;
+    font-weight: 500;
+    opacity: .75;
+  }
+  .matrix-cell .pct-link:hover {
+    border-bottom-color: currentColor;
+    opacity: 1;
+  }
+
+  .matrix-cell.empty .count-link { font-size: 18px; font-weight: 300; cursor: default; border-bottom: none; }
+  .matrix-cell.empty .count-link:hover { transform: none; }
+
+  /* Cell colors */
+  .cell-9 { background: linear-gradient(135deg, rgba(67,97,238,.06), rgba(67,97,238,.02)); }
+  .cell-9 .count-link, .cell-9 .pct-link { color: #4361ee; }
+
+  .cell-6 { background: linear-gradient(135deg, rgba(6,214,160,.07), rgba(6,214,160,.02)); }
+  .cell-6 .count-link, .cell-6 .pct-link { color: #06a87c; }
+
+  .cell-8 { background: linear-gradient(135deg, rgba(6,214,160,.05), rgba(6,214,160,.01)); }
+  .cell-8 .count-link, .cell-8 .pct-link { color: #06d6a0; }
+
+  .cell-5 { background: linear-gradient(135deg, rgba(255,209,102,.08), rgba(255,209,102,.02)); }
+  .cell-5 .count-link, .cell-5 .pct-link { color: #d49b00; }
+
+  .cell-3 { background: linear-gradient(135deg, rgba(67,97,238,.04), rgba(67,97,238,.01)); }
+  .cell-3 .count-link, .cell-3 .pct-link { color: #6b82e8; }
+
+  .cell-7 { background: linear-gradient(135deg, rgba(17,138,178,.07), rgba(17,138,178,.02)); }
+  .cell-7 .count-link, .cell-7 .pct-link { color: #118ab2; }
+
+  .cell-2 { background: linear-gradient(135deg, rgba(239,71,111,.06), rgba(239,71,111,.01)); }
+  .cell-2 .count-link, .cell-2 .pct-link { color: #d94363; }
+
+  .cell-4 { background: linear-gradient(135deg, rgba(239,71,111,.04), rgba(239,71,111,.01)); }
+  .cell-4 .count-link, .cell-4 .pct-link { color: #ef476f; }
+
+  .cell-1 { background: linear-gradient(135deg, rgba(239,71,111,.08), rgba(239,71,111,.03)); }
+  .cell-1 .count-link, .cell-1 .pct-link { color: #c23b5d; }
+
+  .matrix-cell.empty { opacity: .35; }
+  .matrix-cell.empty .count-link { color: var(--text-dim) !important; }
+  .matrix-cell.empty .pct-link { color: var(--text-dim) !important; }
+
+  /* ── Legend ── */
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 20px;
+    padding: 16px 20px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .legend-item .dot {
+    width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0;
+  }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align: center; padding: 50px 20px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .empty-state .icon { font-size: 48px; opacity: .3; margin-bottom: 12px; }
+  .empty-state h3 { font-size: 17px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+  .empty-state p { color: var(--text-dim); font-size: 13px; }
+  .empty-state .fmt {
+    display: inline-block; text-align: left; margin-top: 14px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px 20px;
+    font-size: 12px; line-height: 1.8; color: var(--text-muted);
+  }
+  .empty-state .fmt code {
+    color: var(--accent); background: var(--accent-light);
+    padding: 1px 6px; border-radius: 3px; font-size: 11px;
+  }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 999;
+    background: rgba(0,0,0,.35);
+    backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: var(--radius);
+    max-width: 500px; width: 100%;
+    max-height: 80vh;
+    box-shadow: 0 20px 60px rgba(0,0,0,.15);
+    overflow: hidden;
+    animation: modalIn .25s ease-out;
+  }
+  @keyframes modalIn {
+    from { opacity: 0; transform: translateY(20px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h3 {
+    font-size: 16px; font-weight: 600;
+  }
+  .modal-header .close {
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    border: none; background: var(--surface-2);
+    border-radius: 8px; cursor: pointer;
+    color: var(--text-muted); font-size: 18px;
+    transition: all .2s; font-family: inherit;
+  }
+  .modal-header .close:hover { background: var(--surface-3); color: var(--text); }
+  .modal-body { padding: 16px 24px 24px; overflow-y: auto; max-height: calc(80vh - 80px); }
+  .modal-body .summary {
+    font-size: 13px; color: var(--text-muted); margin-bottom: 14px;
+    display: flex; gap: 20px;
+  }
+  .modal-body .summary strong { color: var(--text); }
+  .modal-body ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .modal-body li {
+    padding: 8px 12px;
+    background: var(--surface-2);
+    border-radius: 6px;
+    font-size: 13px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .modal-body li .dept-tag {
+    font-size: 11px; color: var(--text-dim);
+    background: var(--surface-3); padding: 1px 8px; border-radius: 4px;
+    margin-left: auto;
+  }
+  .modal-body .empty-note {
+    text-align: center; padding: 30px 0; color: var(--text-dim); font-size: 14px;
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(70px);
+    padding: 10px 24px;
+    background: #1a1d26; color: #fff;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    opacity: 0;
+    transition: all .35s cubic-bezier(.4,0,.2,1);
+    z-index: 9999; pointer-events: none;
+    box-shadow: 0 4px 20px rgba(0,0,0,.2);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── RWD ── */
+  @media (max-width: 860px) {
+    .header { padding: 20px; }
+    .container { padding: 16px; }
+    .toolbar { flex-direction: column; align-items: stretch; }
+    .search-box { max-width: none; }
+    .matrix-header-row { grid-template-columns: 64px 1fr 1fr 1fr; }
+    .matrix-row { grid-template-columns: 64px 1fr 1fr 1fr; }
+    .matrix-label { font-size: 11px; padding: 6px 2px; }
+    .matrix-cell { min-height: 110px; padding: 12px 6px; }
+    .matrix-cell .count-link { font-size: 30px; }
+    .legend { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 480px) {
+    .matrix-cell { min-height: 90px; padding: 8px 4px; }
+    .matrix-cell .count-link { font-size: 24px; }
+    .header-left h1 { font-size: 17px; }
+    .header-left h1 small { display: none; }
+    .legend { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── Header ─── -->
+<header class="header">
+  <div class="header-inner">
+    <div class="header-left">
+      <div class="logo">⊞</div>
+      <h1>人才九宫格 <small>TALENT MATRIX</small></h1>
+    </div>
+    <div class="header-total">
+      总计 <strong id="totalCount">0</strong> 人 · 已落位 <strong id="placedCount">0</strong> 人
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ─── Toolbar ─── -->
+  <div class="toolbar">
+    <div class="upload-area">
+      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls">
+      <button class="upload-btn" id="uploadBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        上传文件
+      </button>
+    </div>
+
+    <div class="search-box">
+      <span class="ico">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </span>
+      <input type="text" id="searchInput" placeholder="搜索姓名或部门…" autocomplete="off">
+    </div>
+
+    <div class="toolbar-actions">
+      <button class="tb-btn" id="loadSampleBtn">📋 示例数据</button>
+      <button class="tb-btn" id="clearBtn">✕ 清空</button>
+    </div>
+  </div>
+
+  <!-- ─── Matrix ─── -->
+  <div id="matrixContainer">
+    <div class="empty-state">
+      <div class="icon">⊞</div>
+      <h3>暂无盘点数据</h3>
+      <p>上传 Excel 或 CSV 文件，自动按绩效×潜力落位九宫格</p>
+      <div class="fmt">
+        <strong>文件格式：</strong><br>
+        包含列 <code>姓名</code> · <code>绩效</code> · <code>潜力</code><br>
+        绩效/潜力值：<code>高</code> <code>中</code> <code>低</code> 或 High / Medium / Low
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Legend ─── -->
+  <div class="legend" id="legend" style="display:none;">
+    <div class="legend-item"><span class="dot" style="background:#4361ee;"></span> 高潜高绩 — 明星人才</div>
+    <div class="legend-item"><span class="dot" style="background:#06d6a0;"></span> 中潜高绩 — 核心骨干</div>
+    <div class="legend-item"><span class="dot" style="background:#06a87c;"></span> 高潜中绩 — 潜力新星</div>
+    <div class="legend-item"><span class="dot" style="background:#d49b00;"></span> 中潜中绩 — 稳定力量</div>
+    <div class="legend-item"><span class="dot" style="background:#6b82e8;"></span> 低潜高绩 — 专业骨干</div>
+    <div class="legend-item"><span class="dot" style="background:#118ab2;"></span> 高潜低绩 — 待激发</div>
+    <div class="legend-item"><span class="dot" style="background:#ef476f;"></span> 低潜中绩 — 岗位匹配</div>
+    <div class="legend-item"><span class="dot" style="background:#d94363;"></span> 中潜低绩 — 需关注</div>
+    <div class="legend-item"><span class="dot" style="background:#c23b5d;"></span> 低潜低绩 — 待改善</div>
+  </div>
+</div>
+
+<!-- ─── Modal ─── -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle">格子详情</h3>
+      <button class="close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <div class="empty-note">加载中…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Toast ─── -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ─── State ─── */
+let employees = [];
+let displayed = [];
+
+const $ = id => document.getElementById(id);
+const fileInput = $('fileInput');
+const searchInput = $('searchInput');
+const matrixContainer = $('matrixContainer');
+const legend = $('legend');
+const totalCount = $('totalCount');
+const placedCount = $('placedCount');
+const toast = $('toast');
+const modalOverlay = $('modalOverlay');
+const modalTitle = $('modalTitle');
+const modalBody = $('modalBody');
+const modalClose = $('modalClose');
+
+/* ─── Utils ─── */
+function labelToVal(label) {
+  if (label === '高') return 2;
+  if (label === '中') return 1;
+  if (label === '低') return 0;
+  return -1;
+}
+
+function getPosKey(perfVal, potVal) { return potVal * 3 + perfVal + 1; }
+
+const POS_INFO = {
+  1: { label: '低潜低绩', desc: '待改善', cellClass: 'cell-1', perf: '低', pot: '低' },
+  2: { label: '低潜中绩', desc: '岗位匹配', cellClass: 'cell-2', perf: '低', pot: '中' },
+  3: { label: '低潜高绩', desc: '专业骨干', cellClass: 'cell-3', perf: '低', pot: '高' },
+  4: { label: '中潜低绩', desc: '需关注', cellClass: 'cell-4', perf: '中', pot: '低' },
+  5: { label: '中潜中绩', desc: '稳定力量', cellClass: 'cell-5', perf: '中', pot: '中' },
+  6: { label: '中潜高绩', desc: '核心骨干', cellClass: 'cell-6', perf: '中', pot: '高' },
+  7: { label: '高潜低绩', desc: '待激发', cellClass: 'cell-7', perf: '高', pot: '低' },
+  8: { label: '高潜中绩', desc: '潜力新星', cellClass: 'cell-8', perf: '高', pot: '中' },
+  9: { label: '高潜高绩', desc: '明星人才', cellClass: 'cell-9', perf: '高', pot: '高' },
+};
+
+/* ─── Toast ─── */
+let toastTimer = null;
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+}
+
+/* ─── Parse ─── */
+function normalizeLabel(val) {
+  if (val == null) return '';
+  const s = String(val).trim().toLowerCase();
+  if (['高','high','h'].includes(s)) return '高';
+  if (['中','medium','med','m'].includes(s)) return '中';
+  if (['低','low','l'].includes(s)) return '低';
+  return String(val).trim();
+}
+
+function findColumn(row, candidates) {
+  for (const c of candidates) {
+    if (row[c] !== undefined && row[c] !== null && String(row[c]).trim() !== '') return c;
+  }
+  return null;
+}
+
+function parseEmployees(data) {
+  const result = [];
+  const headers = Object.keys(data[0] || {});
+  const nameCol = findColumn(data[0], ['姓名','名字','name','员工','employee']) ||
+                  headers.find(h => /姓名|名字|name|员工/.test(h));
+  const perfCol = findColumn(data[0], ['绩效','performance','perf','绩效评级']) ||
+                  headers.find(h => /绩效|perf|performance/.test(h));
+  const potCol = findColumn(data[0], ['潜力','potential','pot','潜力评级']) ||
+                 headers.find(h => /潜力|potential|pot/.test(h));
+  const deptCol = findColumn(data[0], ['部门','dept','department','组织']) ||
+                  headers.find(h => /部门|dept|department|组织/.test(h));
+
+  if (!perfCol || !potCol) {
+    // Fallback: try positional
+    for (const row of data) {
+      const vals = Object.values(row).map(v => String(v??'').trim()).filter(Boolean);
+      if (vals.length < 3) continue;
+      let name = vals[0], perf = null, pot = null;
+      for (const v of vals.slice(1)) {
+        const nv = normalizeLabel(v);
+        if (['高','中','低'].includes(nv)) {
+          if (!perf) perf = nv;
+          else if (!pot) pot = nv;
+        }
+      }
+      if (perf && pot) {
+        const perfVal = labelToVal(perf);
+        const potVal = labelToVal(pot);
+        if (perfVal >= 0 && potVal >= 0) result.push({ name, perf, potential: pot, dept: '', perfVal, potVal });
+      }
+    }
+    return result;
+  }
+
+  for (const row of data) {
+    const name = row[nameCol] ? String(row[nameCol]).trim() : '';
+    if (!name || row[perfCol] == null || row[potCol] == null) continue;
+    const perf = normalizeLabel(row[perfCol]);
+    const pot = normalizeLabel(row[potCol]);
+    const perfVal = labelToVal(perf);
+    const potVal = labelToVal(pot);
+    const dept = deptCol && row[deptCol] ? String(row[deptCol]).trim() : '';
+    if (perfVal >= 0 && potVal >= 0) result.push({ name, perf, potential: pot, dept, perfVal, potVal });
+  }
+  return result;
+}
+
+/* ─── Modal ─── */
+function openModal(key) {
+  const info = POS_INFO[key];
+  const list = (displayed.length ? displayed : employees).filter(e => getPosKey(e.perfVal, e.potVal) === key);
+  modalTitle.textContent = info.label + ' — ' + info.desc;
+
+  if (list.length === 0) {
+    modalBody.innerHTML = '<div class="empty-note">该格子暂无人员</div>';
+  } else {
+    let html = '<div class="summary"><span>人数：<strong>' + list.length + '</strong></span><span>占比：<strong>' + ((list.length / (displayed.length || employees.length || 1)) * 100).toFixed(1) + '%</strong></span></div><ul>';
+    for (const e of list) {
+      html += '<li>' + e.name + (e.dept ? '<span class="dept-tag">' + e.dept + '</span>' : '') + '</li>';
+    }
+    html += '</ul>';
+    modalBody.innerHTML = html;
+  }
+  modalOverlay.classList.add('open');
+}
+
+function closeModal() {
+  modalOverlay.classList.remove('open');
+}
+
+modalClose.addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
+
+/* ─── Render ─── */
+function renderMatrix(emps) {
+  displayed = emps;
+  const total = emps.length;
+  totalCount.textContent = total;
+
+  if (total === 0) {
+    matrixContainer.innerHTML = '<div class="empty-state"><div class="icon">⊞</div><h3>暂无盘点数据</h3><p>上传 Excel 或 CSV 文件，自动按绩效×潜力落位九宫格</p><div class="fmt"><strong>文件格式：</strong><br>包含列 <code>姓名</code> · <code>绩效</code> · <code>潜力</code><br>绩效/潜力值：<code>高</code> <code>中</code> <code>低</code> 或 High / Medium / Low</div></div>';
+    legend.style.display = 'none';
+    placedCount.textContent = '0';
+    return;
+  }
+
+  legend.style.display = 'grid';
+  let placed = 0;
+  for (const e of emps) placed++;
+  placedCount.textContent = placed;
+
+  const groups = {};
+  for (let k = 1; k <= 9; k++) groups[k] = [];
+  for (const e of emps) {
+    const k = getPosKey(e.perfVal, e.potVal);
+    groups[k].push(e);
+  }
+
+  const perfOrder = ['低','中','高'];
+  const potOrder = ['高','中','低'];
+
+  let html = '<div class="matrix-wrapper">';
+  html += '<div class="matrix-header-row"><div>潜力\\绩效</div><div>低绩效</div><div>中绩效</div><div>高绩效</div></div>';
+  html += '<div class="matrix-body">';
+
+  for (let pi = 0; pi < 3; pi++) {
+    const potLabel = potOrder[pi];
+    html += '<div class="matrix-row">';
+    html += '<div class="matrix-label">' + potLabel + '潜力</div>';
+
+    for (let pfi = 0; pfi < 3; pfi++) {
+      const perfVal = pfi;
+      const potVal = 2 - pi;
+      const key = getPosKey(perfVal, potVal);
+      const info = POS_INFO[key];
+      const list = groups[key] || [];
+      const count = list.length;
+      const pct = total > 0 ? ((count / total) * 100).toFixed(1) : '0.0';
+
+      const cls = count === 0 ? info.cellClass + ' empty' : info.cellClass;
+
+      if (count === 0) {
+        html += '<div class="matrix-cell ' + cls + '">';
+        html += '<span class="box-tag">' + info.label + '</span>';
+        html += '<span class="count-link" style="border-bottom:none;cursor:default;">—</span>';
+        html += '<span class="pct" style="opacity:.4;">0.0%</span>';
+        html += '</div>';
+      } else {
+        html += '<div class="matrix-cell ' + cls + '">';
+        html += '<span class="box-tag">' + info.label + '</span>';
+        html += '<a class="count-link" onclick="openModal(' + key + ')">' + count + '</a>';
+        html += '<a class="pct-link" onclick="openModal(' + key + ')">' + pct + '%</a>';
+        html += '</div>';
+      }
+    }
+    html += '</div>';
+  }
+  html += '</div></div>';
+
+  matrixContainer.innerHTML = html;
+}
+
+function applyFilter() {
+  const q = searchInput.value.trim().toLowerCase();
+  if (!q) { renderMatrix(employees); return; }
+  const filtered = employees.filter(e =>
+    e.name.toLowerCase().includes(q) || (e.dept && e.dept.toLowerCase().includes(q))
+  );
+  renderMatrix(filtered);
+}
+
+/* ─── File handling ─── */
+function handleFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      let data;
+      if (ext === 'csv') {
+        const text = e.target.result;
+        const wb = XLSX.read(text, { type: 'string' });
+        data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      } else {
+        const bytes = new Uint8Array(e.target.result);
+        const wb = XLSX.read(bytes, { type: 'array' });
+        data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      }
+      if (!data || data.length === 0) { showToast('文件中没有数据'); return; }
+      const parsed = parseEmployees(data);
+      if (parsed.length === 0) { showToast('未识别到有效数据，请确保包含"姓名、绩效、潜力"列'); return; }
+      employees = parsed;
+      searchInput.value = '';
+      applyFilter();
+      showToast('✓ 成功导入 ' + parsed.length + ' 名员工');
+    } catch (err) { showToast('解析失败：' + err.message); }
+  };
+  if (ext === 'csv') reader.readAsText(file, 'UTF-8');
+  else reader.readAsArrayBuffer(file);
+}
+
+/* ─── Sample data ─── */
+function loadSampleData() {
+  const names = ['张明','王芳','李强','赵丽','刘伟','陈静','杨洋','黄磊','周敏','吴昊','徐婷','孙杰','马超','朱丹','胡波','郭雪','林峰','何雨','高远','罗琳','梁伟','宋佳','唐亮','韩冰','曹阳','邓梅','彭涛','苏欣','潘宁','田甜','范进','方华','石磊','姚远','谭飞','廖杰','熊辉','任娟','姜毅','史文','顾磊','侯杰','邵芳','孟浩','龙翔','段宇','雷虹','乔峰','汪洋','白露'];
+  const perfPool = ['高','中','低','高','高','中','中','低','中','高'];
+  const potPool  = ['高','中','低','中','高','高','中','低','中','中'];
+  const depts = ['技术部','产品部','市场部','销售部','人事部','财务部','运营部'];
+
+  employees = names.map((n, i) => {
+    const perf = perfPool[i % perfPool.length];
+    const pot = potPool[i % potPool.length];
+    return { name: n, perf, potential: pot, dept: depts[i % depts.length], perfVal: labelToVal(perf), potVal: labelToVal(pot) };
+  });
+  searchInput.value = '';
+  applyFilter();
+  showToast('✓ 已加载 ' + employees.length + ' 条示例数据');
+}
+
+/* ─── Events ─── */
+fileInput.addEventListener('change', function() {
+  if (this.files && this.files[0]) handleFile(this.files[0]);
+  this.value = '';
+});
+$('uploadBtn').addEventListener('click', function(e) { e.preventDefault(); fileInput.click(); });
+searchInput.addEventListener('input', applyFilter);
+$('loadSampleBtn').addEventListener('click', loadSampleData);
+$('clearBtn').addEventListener('click', function() {
+  employees = [];
+  searchInput.value = '';
+  applyFilter();
+  showToast('已清空所有数据');
+});
+
+/* ─── Drag & drop ─── */
+document.addEventListener('dragover', function(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+document.addEventListener('drop', function(e) {
+  e.preventDefault();
+  const f = (e.dataTransfer.files || [])[0];
+  if (!f) return;
+  const ext = f.name.split('.').pop().toLowerCase();
+  if (['csv','xlsx','xls'].includes(ext)) handleFile(f);
+  else showToast('仅支持 .csv / .xlsx / .xls 文件');
+});
+
+/* ─── Init ─── */
+loadSampleData();
+</script>
+</body>
+</html>
